@@ -19,7 +19,7 @@ def chunk_text(
 ) -> list[TextChunk]:
     """Split text into overlapping, readable chunks for vector search."""
     settings = get_settings()
-    chunk_size = chunk_size or settings.chunk_size
+    chunk_size = settings.chunk_size if chunk_size is None else chunk_size
     chunk_overlap = (
         settings.chunk_overlap if chunk_overlap is None else chunk_overlap
     )
