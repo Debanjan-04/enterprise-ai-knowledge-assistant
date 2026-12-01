@@ -123,7 +123,7 @@ with st.sidebar:
 st.markdown(
     """
     <div class="hero">
-        <h1>📚 Enterprise Knowledge Assistant</h1>
+        <h1>📚 Enterprise Knowledge Assistant by Debanjan Dutta</h1>
         <p>Ask precise questions about your uploaded internal documents.</p>
     </div>
     """,
@@ -161,7 +161,8 @@ if question:
             try:
                 response = httpx.post(
                     f"{API_URL}/questions",
-                    json={"question": question},
+                    json={"question": question,"history": [{"role": message["role"], "content": message["content"]}for message in st.session_state.messages[:-1][-6:]],
+                    },
                     timeout=120.0,
                 )
                 response.raise_for_status()

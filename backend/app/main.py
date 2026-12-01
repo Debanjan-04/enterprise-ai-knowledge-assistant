@@ -11,16 +11,25 @@ from backend.app.config import get_settings
 from backend.app.document_service import DocumentExtractionError, extract_text_from_file
 from backend.app.vector_store import VectorStore, VectorStoreError
 
+from typing import Literal
+
+
+class ChatMessage(BaseModel):
+    """One safe, short message from the current browser conversation."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4_000)
+
 
 class QuestionRequest(BaseModel):
-    """The question submitted by the user interface."""
+    """The question and recent chat context submitted by the user interface."""
 
     question: str = Field(
         min_length=1,
         max_length=2_000,
         description="A question about uploaded documents.",
     )
-
+    history: list[ChatMessage] = Field(default_factory=list, max_length=6)
 
 app = FastAPI(
     title="Enterprise AI Knowledge Assistant API",
@@ -106,7 +115,10 @@ async def upload_document(file: UploadFile = File(...)) -> dict[str, str | int]:
 def ask_question(request: QuestionRequest) -> dict[str, str | list[dict[str, str | int]]]:
     """Answer a question using retrieved passages from uploaded documents."""
     try:
-        result = answer_question(request.question)
+        result = answer_question(
+    request.question,
+    [message.model_dump() for message in request.history],
+)
     except AnswerGenerationError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
