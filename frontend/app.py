@@ -2,6 +2,7 @@ import os
 
 import httpx
 import streamlit as st
+from html import escape
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
@@ -140,9 +141,9 @@ for message in st.session_state.messages:
                     st.markdown(
                         (
                             '<div class="source-card">'
-                            f"<strong>{source['document_name']}</strong>"
+                            f"<strong>{escape(source['document_name'])}</strong>"
                             f" — chunk {source['chunk_index']}<br><br>"
-                            f"{source['excerpt']}"
+                            f"{escape(source['excerpt'])}"
                             "</div>"
                         ),
                         unsafe_allow_html=True,
@@ -176,9 +177,9 @@ if question:
                             st.markdown(
                                 (
                                     '<div class="source-card">'
-                                    f"<strong>{source['document_name']}</strong>"
+                                    f"<strong>{escape(source['document_name'])}</strong>"
                                     f" — chunk {source['chunk_index']}<br><br>"
-                                    f"{source['excerpt']}"
+                                    f"{escape(source['excerpt'])}"
                                     "</div>"
                                 ),
                                 unsafe_allow_html=True,
