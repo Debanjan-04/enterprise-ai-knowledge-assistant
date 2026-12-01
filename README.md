@@ -2,19 +2,20 @@
 
 A local Retrieval-Augmented Generation (RAG) application that lets users upload internal PDF, DOCX, and TXT documents, then ask grounded questions with source citations.
 
-Built as a practical AI-engineering portfolio project.
+This MVP runs AI models locally with Ollama—no API key, API credits, or cloud LLM account required.
 
 ## What it does
 
 - Uploads PDF, DOCX, and TXT files
 - Extracts readable text and splits it into overlapping chunks
-- Creates OpenAI embeddings for document chunks
-- Stores vectors locally with Chroma
-- Retrieves the most relevant passages for every question
-- Generates an answer grounded only in those passages
-- Shows document name, chunk number, and source excerpt
-- Uses FastAPI for the backend and Streamlit for the interface
-- Keeps secrets in `.env`, never in source code
+- Creates local embeddings with Ollama
+- Stores vectors locally with ChromaDB
+- Retrieves relevant passages for every question
+- Generates locally grounded answers with source citations
+- Supports short conversation context
+- Lets users delete indexed documents
+- Removes original uploads after indexing
+- Includes tests, Docker support, GitHub Actions, and a demo workflow
 
 ## Architecture
 
@@ -24,15 +25,15 @@ flowchart LR
     UI --> API[FastAPI API :8000]
 
     API --> V[Upload validation]
-    V --> E[Text extraction\nPDF / DOCX / TXT]
+    V --> E[Text extraction<br/>PDF / DOCX / TXT]
     E --> C[Chunking]
-    C --> O[OpenAI embeddings]
-    O --> DB[(Chroma local vector store)]
+    C --> EM[Ollama embeddings<br/>nomic-embed-text]
+    EM --> DB[(Chroma local vector store)]
 
     API --> Q[Question endpoint]
     Q --> R[Similarity retrieval]
     DB --> R
-    R --> L[OpenAI answer generation]
+    R --> L[Ollama local LLM<br/>Qwen3 4B]
     L --> S[Answer with citations]
     S --> UI
 ```
@@ -42,7 +43,9 @@ flowchart LR
 - Python 3.11
 - FastAPI
 - Streamlit
-- OpenAI API
+- Ollama
+- Qwen3 4B Instruct
+- Nomic Embed Text
 - ChromaDB
 - PyPDF and python-docx
 - Pytest
@@ -57,48 +60,43 @@ git clone https://github.com/YOUR_GITHUB_USERNAME/enterprise-ai-knowledge-assist
 cd enterprise-ai-knowledge-assistant
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Install Ollama and local models
+
+Install [Ollama for macOS](https://ollama.com/download), then download the models:
 
 ```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
+ollama pull nomic-embed-text
+ollama pull qwen3:4b-instruct
 ```
 
-### 3. Install dependencies
+Keep the Ollama app running while using the project.
+
+### 3. Create the Python environment
 
 ```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+make install
 ```
 
-### 4. Configure environment variables
+### 4. Configure local settings
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and add your OpenAI API key:
-
-```dotenv
-OPENAI_API_KEY=your_key_here
-```
-
-Never commit `.env`.
+No API key is required.
 
 ### 5. Run the application
 
 In the first terminal:
 
 ```bash
-source .venv/bin/activate
-uvicorn backend.app.main:app --reload
+make api
 ```
 
 In a second terminal:
 
 ```bash
-source .venv/bin/activate
-streamlit run frontend/app.py
+make ui
 ```
 
 Open <http://localhost:8501>.
@@ -107,7 +105,7 @@ FastAPI's interactive API documentation is at <http://localhost:8000/docs>.
 
 ## Run with Docker
 
-Make sure Docker Desktop is running and `.env` contains your API key.
+Docker Desktop and Ollama must both be running.
 
 ```bash
 docker compose up --build
@@ -115,35 +113,28 @@ docker compose up --build
 
 Open <http://localhost:8501>.
 
-To stop the application:
+The Docker API container connects to Ollama running on your Mac. Chroma data persists in a Docker volume.
+
+To stop the stack:
 
 ```bash
 docker compose down
 ```
 
-Chroma data persists in the Docker volume. To remove that local knowledge-base data too:
-
-```bash
-docker compose down -v
-```
-
 ## Run tests
 
 ```bash
-python -m pytest backend/tests -v
+make test
 ```
 
 ## Demo script
 
-1. Start the API and Streamlit UI.
-2. Upload a small policy, handbook, or product document.
-3. Ask a question whose answer appears in that document.
-4. Point out that the response includes:
-   - a concise grounded answer;
-   - the document name;
-   - the chunk number;
-   - the retrieved source excerpt.
-5. Ask something not covered by the document and show that the assistant says it lacks relevant information instead of inventing an answer.
+1. Start Ollama, the FastAPI backend, and Streamlit UI.
+2. Upload a policy, handbook, résumé, or product document.
+3. Ask a question answered by that document.
+4. Show the grounded response, document name, chunk number, and source excerpt.
+5. Ask a follow-up question to demonstrate conversation context.
+6. Delete the indexed document and show that its information is no longer retrieved.
 
 Example test document:
 
@@ -159,27 +150,27 @@ How many remote days may employees work each week?
 
 ## Security and document handling
 
-- API keys are read from `.env`, which is ignored by Git and Docker builds.
+- No API key or cloud LLM account is required.
+- Models, document embeddings, and questions remain on the local computer.
 - Uploads are limited to PDF, DOCX, and TXT.
 - Files are limited to 10 MB by default.
 - Filenames are sanitized before temporary storage.
-- Original uploaded files are removed after text extraction.
-- Only searchable text chunks are retained in the local Chroma database.
-- The MVP does not include authentication or multi-user access. Do not use production-sensitive company documents without adding authentication, authorization, encryption, and an appropriate data-retention policy.
+- Original uploaded files are removed after extraction.
+- Source text is escaped before display.
+- The MVP does not include authentication or multi-user access. Do not use sensitive company documents in a shared or public deployment without adding access controls.
 
 ## Project structure
 
 ```text
 backend/
   app/
-    answer_service.py        # Retrieval-grounded answer generation
+    answer_service.py        # Local retrieval-grounded answers
     chunking_service.py      # Overlapping text chunks
-    config.py                # Environment-based configuration
+    config.py                # Local Ollama configuration
     document_service.py      # PDF, DOCX, TXT extraction
     main.py                  # FastAPI routes
-    vector_store.py          # OpenAI embeddings and Chroma storage
+    vector_store.py          # Ollama embeddings and Chroma storage
   tests/
-    test_chunking_service.py
 frontend/
   app.py                     # Streamlit interface
 data/
@@ -189,10 +180,8 @@ data/
 
 ## Future improvements
 
-- Conversation history persisted per user session
-- Document list and delete controls in the UI
-- Authentication and role-based access control
-- Background indexing for large documents
+- Authentication and role-based document access
 - OCR for scanned PDFs
-- Evaluation dataset and answer-quality metrics
-- Cloud deployment with managed secrets and persistent storage
+- Background indexing for large files
+- Evaluation datasets and RAG-quality metrics
+- Managed vector database for multi-user deployment
