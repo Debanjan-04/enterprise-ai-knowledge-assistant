@@ -121,3 +121,15 @@ def ask_question(request: QuestionRequest) -> dict[str, str | list[dict[str, str
             for source in result.sources
         ],
     }
+@app.delete("/documents/{document_id}", tags=["Documents"])
+def delete_document(document_id: str) -> dict[str, str]:
+    """Remove every indexed chunk belonging to one document."""
+    try:
+        VectorStore().delete_document(document_id)
+    except VectorStoreError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+    return {
+        "message": "Document removed from the knowledge base.",
+        "document_id": document_id,
+    }
